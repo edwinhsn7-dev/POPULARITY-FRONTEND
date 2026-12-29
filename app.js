@@ -1,78 +1,173 @@
-/* POPULARITY - prototype d'interface.
-   Les données ci-dessous sont temporaires. À l'étape backend, elles seront remplacées
-   par des réponses sécurisées du serveur. Ne jamais calculer ou modifier les votes ici. */
-
-const demoMembers = [
-  { name: "Edwin", handle: "@edwin_officiel", description: "Entrepreneur en devenir.", votes: 12450 },
-  { name: "Uwana", handle: "@uwana", description: "Toujours présente.", votes: 10280 },
-  { name: "Rin", handle: "@rin_officiel", description: "Une personnalité de la communauté.", votes: 9750 },
-  { name: "Nova", handle: "@nova", description: "Créativité et ambition.", votes: 8920 },
-  { name: "Lelouch", handle: "@lelouch", description: "Discret, mais remarqué.", votes: 7640 }
-];
+const API_URL = "https://popularity-h0n7.onrender.com";
 
 const list = document.getElementById("rankingList");
-list.innerHTML = demoMembers.map((member, index) => `
-  <article class="rank-row">
-    <div class="rank-number ${index === 0 ? "gold" : ""}">${String(index + 1).padStart(2, "0")}</div>
-    <div class="rank-avatar">${member.name.charAt(0).toUpperCase()}</div>
-    <div class="rank-info">
-      <div class="rank-name">${escapeHTML(member.name)}</div>
-      <div class="rank-handle">${escapeHTML(member.handle)}</div>
-      <div class="rank-description">${escapeHTML(member.description)}</div>
-    </div>
-    <div class="rank-score">${member.votes.toLocaleString("fr-FR")}<small>VOTES</small></div>
-  </article>
-`).join("");
-
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
-  })[char]);
-}
 
 const tg = window.Telegram?.WebApp;
+
 if (tg) {
-  tg.ready();
-  tg.expand();
-  if (tg.themeParams?.bg_color) {
-    document.documentElement.style.setProperty("--bg", tg.themeParams.bg_color);
-  }
-  const firstName = tg.initDataUnsafe?.user?.first_name;
-  if (firstName) document.getElementById("accountButton").textContent = firstName[0].toUpperCase();
+    tg.ready();
+    tg.expand();
+
+    if (tg.themeParams?.bg_color) {
+        document.documentElement.style.setProperty(
+            "--bg",
+            tg.themeParams.bg_color
+        );
+    }
+
+    const firstName = tg.initDataUnsafe?.user?.first_name;
+
+    if (firstName) {
+        document.getElementById("accountButton").textContent =
+            firstName[0].toUpperCase();
+    }
 }
 
-document.getElementById("memberCount").textContent = "—";
-document.getElementById("voteCount").textContent = "—";
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[char]);
+}
+
+async function loadRanking() {
+    list.innerHTML = "<p>Chargement du classement...</p>";
+
+    try {
+        const response = await fetch(`${API_URL}/users`);
+
+        if (!response.ok) {
+            throw new Error("Erreur serveur");
+        }
+
+        const result = await response.json();
+
+        const members = result.users || [];
+
+        document.getElementById("memberCount").textContent =
+            result.total.toLocaleString("fr-FR");
+
+        if (members.length === 0) {
+            list.innerHTML = "<p>Aucun membre enregistré.</p>";
+            return;
+        }
+
+        members.sort((a, b) => {
+            return (b.votes || 0) - (a.votes || 0);
+        });
+
+        list.innerHTML = members.map((member, index) => {
+            const name = member.nickname ||
+                member.first_name ||
+                member.username ||
+                "Utilisateur";
+
+            const handle = member.username
+                ? `@${member.username}`
+                : "Sans username";
+
+            return `
+                <article class="rank-row">
+                    <div class="rank-number ${index === 0 ? "gold" : ""}">
+                        ${String(index + 1).padStart(2, "0")}
+                    </div>
+
+                    <div class="rank-avatar">
+                        ${escapeHTML(name.charAt(0).toUpperCase())}
+                    </div>
+
+                    <div class="rank-info">
+                        <div class="rank-name">
+                            ${escapeHTML(name)}
+                        </div>
+
+                        <div class="rank-handle">
+                            ${escapeHTML(handle)}
+                        </div>
+
+                        <div class="rank-description">
+                            ${escapeHTML(member.description || "")}
+                        </div>
+                    </div>
+
+                    <div class="rank-score">
+                        ${(member.votes || 0).toLocaleString("fr-FR")}
+                        <small>VOTES</small>
+                    </div>
+                </article>
+            `;
+        }).join("");
+
+    } catch (error) {
+        console.error(error);
+
+        list.innerHTML =
+            "<p>Impossible de charger le classement.</p>";
+    }
+}
 
 const modal = document.getElementById("modalBackdrop");
+
 function showModal(title, message) {
-  document.getElementById("modalTitle").textContent = title;
-  document.getElementById("modalText").textContent = message;
-  modal.classList.remove("hidden");
+    document.getElementById("modalTitle").textContent = title;
+    document.getElementById("modalText").textContent = message;
+    modal.classList.remove("hidden");
 }
-function closeModal() { modal.classList.add("hidden"); }
+
+function closeModal() {
+    modal.classList.add("hidden");
+}
 
 document.getElementById("voteButton").addEventListener("click", () =>
-  showModal("Voter", "La recherche des membres et la validation sécurisée des votes seront connectées au backend.")
+    showModal("Voter", "Le système de votes sera connecté au serveur.")
 );
+
 document.getElementById("profileButton").addEventListener("click", () =>
-  showModal("Mon profil", "L'affichage du profil personnel sera activé après la mise en place de l'inscription.")
+    showModal("Mon profil", "La gestion du profil sera bientôt disponible.")
 );
+
 document.getElementById("addMemberButton").addEventListener("click", () =>
-  showModal("Ajouter un membre", "Saisis le @username d'une personne pour rechercher ou créer sa fiche. Si Telegram ne nous a pas encore transmis son identifiant, la personne devra démarrer le bot pour confirmer et activer son profil.")
+    showModal(
+        "Ajouter un membre",
+        "La recherche et l'ajout de membres seront bientôt disponibles."
+    )
 );
+
 document.getElementById("seeAllButton").addEventListener("click", () =>
-  showModal("Classement mondial", "La pagination et les filtres du classement seront connectés à la base de données.")
+    showModal("Classement mondial", "Le classement mondial sera développé.")
 );
+
 document.getElementById("accountButton").addEventListener("click", () =>
-  showModal("Compte", "L'inscription et les paramètres du compte seront disponibles après connexion au backend.")
+    showModal("Compte", "Les paramètres du compte seront bientôt disponibles.")
 );
-document.querySelectorAll(".nav-item").forEach(button => button.addEventListener("click", () => {
-  document.querySelectorAll(".nav-item").forEach(item => item.classList.remove("active"));
-  button.classList.add("active");
-  const page = button.dataset.page;
-  if (page !== "home") showModal(button.textContent.trim(), "Cette section sera développée et connectée au même backend que le bot.");
-}));
+
+document.querySelectorAll(".nav-item").forEach(button => {
+    button.addEventListener("click", () => {
+        document.querySelectorAll(".nav-item").forEach(item =>
+            item.classList.remove("active")
+        );
+
+        button.classList.add("active");
+
+        const page = button.dataset.page;
+
+        if (page !== "home") {
+            showModal(
+                button.textContent.trim(),
+                "Cette section sera bientôt disponible."
+            );
+        }
+    });
+});
+
 document.getElementById("modalClose").addEventListener("click", closeModal);
 document.getElementById("modalOk").addEventListener("click", closeModal);
-modal.addEventListener("click", event => { if (event.target === modal) closeModal(); });
+
+modal.addEventListener("click", event => {
+    if (event.target === modal) closeModal();
+});
+
+loadRanking();
