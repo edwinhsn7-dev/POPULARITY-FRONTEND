@@ -7,6 +7,10 @@
 
     const telegramApp = window.Telegram?.WebApp;
 
+    let members = [];
+    let currentUser = window.POPULARITY_USER || null;
+    let votingInProgress = false;
+
     if (telegramApp) {
         telegramApp.ready();
         telegramApp.expand();
@@ -19,6 +23,10 @@
         }
     }
 
+    window.addEventListener("popularity-authenticated", event => {
+        currentUser = event.detail;
+    });
+
     function escapeHTML(value) {
         return String(value ?? "").replace(/[&<>"']/g, char => ({
             "&": "&amp;",
@@ -28,6 +36,10 @@
             "'": "&#039;"
         })[char]);
     }
+
+    // =========================================
+    // CHARGEMENT DU CLASSEMENT
+    // =========================================
 
     async function loadRanking() {
 
@@ -43,13 +55,13 @@
 
             const result = await response.json();
 
-            const members = result.users || [];
+            members = result.users || [];
 
             document.getElementById("memberCount").textContent =
                 (result.total || 0).toLocaleString("fr-FR");
 
             const totalVotes = members.reduce(
-                (total, member) => total + (member.real_votes || 0),
+                (total, member) => total + Number(member.real_votes || 0),
                 0
             );
 
@@ -121,6 +133,10 @@
         }
     }
 
+    // =========================================
+    // FENÊTRE MODALE
+    // =========================================
+
     function showModal(title, message) {
 
         document.getElementById("modalTitle").textContent = title;
@@ -133,12 +149,211 @@
         modal.classList.add("hidden");
     }
 
-    document.getElementById("voteButton").addEventListener("click", () => {
-        showModal(
-            "Voter",
-            "Le système de votes sera connecté dans la prochaine étape."
-        );
-    });
+    // =========================================
+    // OUVRIR LA LISTE DES MEMBRES À VOTER
+    // =========================================
+
+    function openVotingList() {
+
+        if (!telegramApp || !telegramApp.initData) {
+            showModal(
+                "Connexion requise",
+                "Ouvre POPULARITY depuis Telegram pour pouvoir voter."
+            );
+            return;
+        }
+
+        if (!members.length) {
+            showModal(
+                "Aucun membre",
+                "Aucun membre disponible pour le moment."
+            );
+            return;
+        }
+
+        document.getElementById("modalTitle").textContent =
+            "Choisir un membre";
+
+        const modalText = document.getElementById("modalText");
+
+        modalText.innerHTML = `
+            <p style="margin-bottom:15px;">
+                Sélectionne la personne que tu souhaites soutenir.
+            </p>
+
+            <div style="
+                max-height:300px;
+                overflow-y:auto;
+                text-align:left;
+            ">
+
+                ${members.map(member => {
+
+                    const name = member.nickname ||
+                        member.first_name ||
+                        member.username ||
+                        "Utilisateur";
+
+                    const handle = member.username
+                        ? `@${member.username}`
+                        : "Membre POPULARITY";
+
+                    return `
+                        <div style="
+                            display:flex;
+                            align-items:center;
+                            justify-content:space-between;
+                            gap:10px;
+                            padding:12px 0;
+                            border-bottom:1px solid rgba(255,255,255,0.1);
+                        ">
+
+                            <div style="min-width:0;">
+                                <strong>${escapeHTML(name)}</strong>
+                                <small style="display:block;opacity:0.6;">
+                                    ${escapeHTML(handle)}
+                                </small>
+                            </div>
+
+                            <button
+                                class="primary-button"
+                                data-vote-id="${Number(member.id)}"
+                                style="padding:9px 14px;"
+                            >
+                                Voter
+                            </button>
+
+                        </div>
+                    `;
+
+                }).join("")}
+
+            </div>
+        `;
+
+        document.getElementById("modalOk").style.display = "none";
+
+        modal.classList.remove("hidden");
+    }
+
+    // =========================================
+    // ENREGISTREMENT D'UN VOTE
+    // =========================================
+
+    async function castVote(targetId, button) {
+
+        if (votingInProgress) return;
+
+        if (!telegramApp || !telegramApp.initData) {
+            showModal(
+                "Connexion requise",
+                "Ouvre POPULARITY depuis Telegram pour voter."
+            );
+            return;
+        }
+
+        votingInProgress = true;
+
+        const originalText = button.textContent;
+
+        button.disabled = true;
+        button.textContent = "Envoi...";
+
+        try {
+
+            const response = await fetch(`${API_URL}/votes`, {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    init_data: telegramApp.initData,
+                    target_id: Number(targetId)
+                })
+
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+
+                if (response.status === 429) {
+
+                    const detail = result.detail || {};
+
+                    const remaining = detail.remaining_seconds || 120;
+
+                    throw new Error(
+                        `Tu dois patienter encore ${remaining} secondes avant de voter.`
+                    );
+
+                }
+
+                throw new Error(
+                    typeof result.detail === "string"
+                        ? result.detail
+                        : "Impossible d'enregistrer le vote."
+                );
+
+            }
+
+            document.getElementById("modalTitle").textContent =
+                "Vote enregistré";
+
+            document.getElementById("modalText").textContent =
+                "Ton vote a été enregistré avec succès. Merci pour ton soutien !";
+
+            document.getElementById("modalOk").style.display = "block";
+
+            await loadRanking();
+
+        } catch (error) {
+
+            document.getElementById("modalTitle").textContent =
+                "Vote impossible";
+
+            document.getElementById("modalText").textContent =
+                error.message;
+
+            document.getElementById("modalOk").style.display = "block";
+
+        } finally {
+
+            votingInProgress = false;
+
+            button.disabled = false;
+            button.textContent = originalText;
+
+        }
+    }
+
+    // =========================================
+    // ÉVÉNEMENTS
+    // =========================================
+
+    document.getElementById("voteButton").addEventListener(
+        "click",
+        openVotingList
+    );
+
+    document.getElementById("modalText").addEventListener(
+        "click",
+        event => {
+
+            const button = event.target.closest("[data-vote-id]");
+
+            if (!button) return;
+
+            castVote(
+                button.dataset.voteId,
+                button
+            );
+
+        }
+    );
 
     document.getElementById("profileButton").addEventListener("click", () => {
         showModal(
@@ -200,15 +415,25 @@
 
     });
 
-    document.getElementById("modalClose").addEventListener("click", closeModal);
+    document.getElementById("modalClose").addEventListener(
+        "click",
+        closeModal
+    );
 
-    document.getElementById("modalOk").addEventListener("click", closeModal);
+    document.getElementById("modalOk").addEventListener(
+        "click",
+        closeModal
+    );
 
     modal.addEventListener("click", event => {
         if (event.target === modal) {
             closeModal();
         }
     });
+
+    // =========================================
+    // INITIALISATION
+    // =========================================
 
     loadRanking();
 
