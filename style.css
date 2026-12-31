@@ -71,3 +71,80 @@ h2 { font-family:'Playfair Display',serif; font-size:25px; margin:5px 0 0; }
 @media (min-width:560px) { body { background:#09090c; } .app-shell { background:var(--bg); border-left:1px solid var(--line); border-right:1px solid var(--line); } }
 
 .add-button { padding-left: 13px; padding-right: 13px; }
+/* RECHERCHE DES MEMBRES */
+
+.hidden {
+    display: none !important;
+}
+
+.search-section {
+    margin-top: 25px;
+}
+
+.search-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px;
+    background: #1b1b22;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    margin: 18px 0;
+}
+
+.search-box span {
+    font-size: 23px;
+    color: #d6b45d;
+}
+
+.search-box input {
+    width: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: white;
+    font-size: 15px;
+}
+
+.search-results {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.search-result-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px;
+    background: #1b1b22;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+}
+
+.search-result-info {
+    min-width: 0;
+}
+
+.search-result-info strong {
+    display: block;
+    color: white;
+}
+
+.search-result-info small {
+    display: block;
+    margin-top: 4px;
+    color: #999;
+}
+
+.search-result-actions {
+    display: flex;
+    gap: 7px;
+    flex-shrink: 0;
+}
+
+.search-result-actions button {
+    padding: 9px 12px;
+    font-size: 12px;
+}

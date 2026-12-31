@@ -7,25 +7,26 @@
 
     <title>POPULARITY</title>
 
-    <link rel="stylesheet" href="style.css">
-
+    <link rel="stylesheet" href="style.css?v=2">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 
 <body>
 
-    <div class="app-shell">
+<div class="app-shell">
 
-        <header class="topbar">
-            <a class="brand" href="#" aria-label="Popularity accueil">
-                <span class="brand-mark">★</span>
-                <span>POPULARITY</span>
-            </a>
+    <header class="topbar">
+        <a class="brand" href="#" aria-label="Popularity accueil">
+            <span class="brand-mark">★</span>
+            <span>POPULARITY</span>
+        </a>
 
-            <button class="avatar" id="accountButton" aria-label="Mon compte">E</button>
-        </header>
+        <button class="avatar" id="accountButton" aria-label="Mon compte">E</button>
+    </header>
 
-        <main>
+    <main>
+
+        <div id="homeContent">
 
             <section class="hero">
                 <div class="eyebrow">
@@ -79,50 +80,81 @@
                 <p>Un vote toutes les 2 minutes. Chaque voix compte.</p>
             </section>
 
-        </main>
+        </div>
 
-        <nav class="bottom-nav" aria-label="Navigation principale">
-            <button class="nav-item active" data-page="home">
-                <span>⌂</span>Accueil
-            </button>
+        <!-- PAGE RECHERCHE -->
 
-            <button class="nav-item" data-page="ranking">
-                <span>♛</span>Classement
-            </button>
+        <section class="search-section hidden" id="searchSection">
 
-            <button class="nav-item" data-page="search">
-                <span>⌕</span>Recherche
-            </button>
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">DÉCOUVRIR</span>
+                    <h2>Rechercher un membre</h2>
+                </div>
+            </div>
 
-            <button class="nav-item" data-page="profile">
-                <span>◉</span>Profil
-            </button>
-        </nav>
+            <div class="search-box">
+                <span>⌕</span>
 
-    </div>
+                <input
+                    type="search"
+                    id="memberSearchInput"
+                    placeholder="Nom, prénom ou @username..."
+                    autocomplete="off"
+                >
+            </div>
 
-    <div class="modal-backdrop hidden" id="modalBackdrop">
-
-        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-
-            <button class="modal-close" id="modalClose" aria-label="Fermer">×</button>
-
-            <div class="modal-icon">★</div>
-
-            <p class="eyebrow">POPULARITY</p>
-
-            <h2 id="modalTitle">Bientôt disponible</h2>
-
-            <p id="modalText">Cette fonctionnalité sera bientôt disponible.</p>
-
-            <button class="primary-button full-width" id="modalOk">Compris</button>
+            <div id="searchResults" class="search-results">
+                <p>Recherche un membre de POPULARITY.</p>
+            </div>
 
         </section>
 
-    </div>
+    </main>
 
-    <script src="telegram-auth.js"></script>
-    <script src="app.js"></script>
+    <nav class="bottom-nav" aria-label="Navigation principale">
 
+        <button class="nav-item active" data-page="home">
+            <span>⌂</span>Accueil
+        </button>
+
+        <button class="nav-item" data-page="ranking">
+            <span>♛</span>Classement
+        </button>
+
+        <button class="nav-item" data-page="search">
+            <span>⌕</span>Recherche
+        </button>
+
+        <button class="nav-item" data-page="profile">
+            <span>◉</span>Profil
+        </button>
+
+    </nav>
+
+</div>
+
+<div class="modal-backdrop hidden" id="modalBackdrop">
+
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+
+        <button class="modal-close" id="modalClose" aria-label="Fermer">×</button>
+
+        <div class="modal-icon">★</div>
+
+        <p class="eyebrow">POPULARITY</p>
+
+        <h2 id="modalTitle">Bientôt disponible</h2>
+
+        <div id="modalText">Cette fonctionnalité sera bientôt disponible.</div>
+
+        <button class="primary-button full-width" id="modalOk">Compris</button>
+
+    </section>
+
+</div>
+
+<script src="telegram-auth.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
