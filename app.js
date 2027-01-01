@@ -1,660 +1,121 @@
 (() => {
+  const API = window.POPULARITY_API_URL || "https://popularity-h0n7.onrender.com";
+  const tg = window.Telegram?.WebApp;
+  const initData = () => window.POPULARITY_INIT_DATA || tg?.initData || "";
+  const $ = id => document.getElementById(id);
+  let members = [], currentPage = "home", searchTimer = null, voting = false;
 
-    const API_URL = "https://popularity-h0n7.onrender.com";
+  function esc(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+  function nameOf(u) { return u.nickname || u.first_name || u.username || "Utilisateur"; }
+  function handleOf(u) { return u.username ? "@" + u.username : "Profil POPULARITY"; }
+  function showModal(title, html, ok=true) { $("modalTitle").textContent=title; $("modalText").innerHTML=html; $("modalOk").style.display=ok?"block":"none"; $("modalBackdrop").classList.remove("hidden"); }
+  function closeModal() { $("modalBackdrop").classList.add("hidden"); }
 
-    const list = document.getElementById("rankingList");
-    const modal = document.getElementById("modalBackdrop");
-    const modalText = document.getElementById("modalText");
-
-    const homeContent = document.getElementById("homeContent");
-    const searchSection = document.getElementById("searchSection");
-    const searchInput = document.getElementById("memberSearchInput");
-    const searchResults = document.getElementById("searchResults");
-
-    const telegramApp = window.Telegram?.WebApp;
-
-    let members = [];
-    let votingInProgress = false;
-    let searchTimer = null;
-    let searchRequestNumber = 0;
-
-    if (telegramApp) {
-        telegramApp.ready();
-        telegramApp.expand();
-
-        const firstName = telegramApp.initDataUnsafe?.user?.first_name;
-
-        if (firstName) {
-            document.getElementById("accountButton").textContent =
-                firstName.charAt(0).toUpperCase();
-        }
+  async function api(path, options={}) {
+    const response = await fetch(API + path, options);
+    let data; try { data=await response.json(); } catch { data={}; }
+    if (!response.ok) {
+      const detail=data.detail;
+      throw new Error(typeof detail === "string" ? detail : detail?.message || `Erreur serveur (${response.status})`);
     }
-
-    function escapeHTML(value) {
-        return String(value ?? "").replace(/[&<>"']/g, char => ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#039;"
-        })[char]);
-    }
-
-    // =========================================
-    // CLASSEMENT
-    // =========================================
-
-    async function loadRanking() {
-
-        list.innerHTML = '<div class="loading">Chargement du classement…</div>';
-
-        try {
-
-            const response = await fetch(`${API_URL}/users`);
-
-            if (!response.ok) {
-                throw new Error("Erreur serveur : " + response.status);
-            }
-
-            const result = await response.json();
-
-            members = result.users || [];
-
-            document.getElementById("memberCount").textContent =
-                Number(result.total || 0).toLocaleString("fr-FR");
-
-            const totalVotes = members.reduce(
-                (total, member) => total + Number(member.real_votes || 0),
-                0
-            );
-
-            document.getElementById("voteCount").textContent =
-                totalVotes.toLocaleString("fr-FR");
-
-            if (!members.length) {
-                list.innerHTML = '<p class="loading">Aucun membre enregistré.</p>';
-                return;
-            }
-
-            members.sort((a, b) => Number(b.votes || 0) - Number(a.votes || 0));
-
-            list.innerHTML = members.map((member, index) => {
-
-                const name = member.nickname ||
-                    member.first_name ||
-                    member.username ||
-                    "Utilisateur";
-
-                const handle = member.username
-                    ? `@${member.username}`
-                    : "Sans username";
-
-                return `
-                    <article class="rank-row">
-
-                        <div class="rank-number ${index === 0 ? "gold" : ""}">
-                            ${String(index + 1).padStart(2, "0")}
-                        </div>
-
-                        <div class="rank-avatar">
-                            ${escapeHTML(name.charAt(0).toUpperCase())}
-                        </div>
-
-                        <div class="rank-info">
-
-                            <div class="rank-name">${escapeHTML(name)}</div>
-
-                            <div class="rank-handle">${escapeHTML(handle)}</div>
-
-                            <div class="rank-description">
-                                ${escapeHTML(member.description || "")}
-                            </div>
-
-                        </div>
-
-                        <div class="rank-score">
-                            ${Number(member.votes || 0).toLocaleString("fr-FR")}
-                            <small>VOTES</small>
-                        </div>
-
-                    </article>
-                `;
-
-            }).join("");
-
-        } catch (error) {
-
-            console.error("Erreur classement :", error);
-
-            list.innerHTML =
-                '<p class="loading">Impossible de charger le classement.</p>';
-
-        }
-    }
-
-    // =========================================
-    // MODALE
-    // =========================================
-
-    function showModal(title, message) {
-
-        document.getElementById("modalTitle").textContent = title;
-        modalText.innerHTML = escapeHTML(message);
-
-        document.getElementById("modalOk").style.display = "block";
-
-        modal.classList.remove("hidden");
-    }
-
-    function closeModal() {
-        modal.classList.add("hidden");
-    }
-
-    // =========================================
-    // PROFIL D'UN MEMBRE
-    // =========================================
-
-    function showMemberProfile(member) {
-
-        const name = member.nickname ||
-            member.first_name ||
-            member.username ||
-            "Utilisateur";
-
-        const handle = member.username
-            ? `@${member.username}`
-            : "Sans username";
-
-        document.getElementById("modalTitle").textContent = name;
-
-        modalText.innerHTML = `
-            <div style="text-align:left; padding:10px 0;">
-
-                <p><strong>Nom :</strong> ${escapeHTML(name)}</p>
-
-                <p><strong>Username :</strong> ${escapeHTML(handle)}</p>
-
-                <p><strong>Description :</strong><br>
-                    ${escapeHTML(member.description || "Aucune description.")}
-                </p>
-
-                <button
-                    class="primary-button full-width"
-                    data-vote-id="${Number(member.id)}"
-                >
-                    ★ Voter pour ce membre
-                </button>
-
-            </div>
-        `;
-
-        document.getElementById("modalOk").style.display = "none";
-
-        modal.classList.remove("hidden");
-    }
-
-    // =========================================
-    // LISTE DES MEMBRES À VOTER
-    // =========================================
-function openAddMemberForm() {
-    if (!telegramApp?.initData) {
-        showModal("Connexion requise", "Ouvre POPULARITY depuis Telegram.");
-        return;
-    }
-
-    document.getElementById("modalTitle").textContent = "Ajouter un membre";
-
-    modalText.innerHTML = `
-        <form id="addMemberForm" class="add-member-form">
-            <input id="newMemberUsername" placeholder="@username" required>
-            <input id="newMemberNickname" placeholder="Nom du membre" required>
-            <textarea id="newMemberDescription" placeholder="Description (facultatif)"></textarea>
-            <button class="primary-button full-width" type="submit">
-                Créer le profil
-            </button>
-        </form>
-    `;
-
-    document.getElementById("modalOk").style.display = "none";
-    modal.classList.remove("hidden");
-}
-    function openVotingList() {
-
-
-        if (!telegramApp?.initData) {
-            showModal(
-                "Connexion requise",
-                "Ouvre POPULARITY depuis Telegram pour pouvoir voter."
-            );
-            return;
-        }
-
-        if (!members.length) {
-            showModal("Aucun membre", "Aucun membre disponible pour le moment.");
-            return;
-        }
-
-        document.getElementById("modalTitle").textContent =
-            "Choisir un membre";
-
-        modalText.innerHTML = `
-            <p style="margin-bottom:15px;">
-                Sélectionne la personne que tu souhaites soutenir.
-            </p>
-
-            <div style="max-height:300px; overflow-y:auto; text-align:left;">
-
-                ${members.map(member => {
-
-                    const name = member.nickname ||
-                        member.first_name ||
-                        member.username ||
-                        "Utilisateur";
-
-                    return `
-                        <div style="
-                            display:flex;
-                            align-items:center;
-                            justify-content:space-between;
-                            gap:10px;
-                            padding:12px 0;
-                            border-bottom:1px solid rgba(255,255,255,.1);
-                        ">
-
-                            <div>
-                                <strong>${escapeHTML(name)}</strong>
-                                <small style="display:block;opacity:.6;">
-                                    ${escapeHTML(member.username
-                                        ? "@" + member.username
-                                        : "Membre POPULARITY")}
-                                </small>
-                            </div>
-
-                            <button
-                                class="primary-button"
-                                data-vote-id="${Number(member.id)}"
-                                style="padding:9px 14px;"
-                            >
-                                Voter
-                            </button>
-
-                        </div>
-                    `;
-
-                }).join("")}
-
-            </div>
-        `;
-
-        document.getElementById("modalOk").style.display = "none";
-        modal.classList.remove("hidden");
-    }
-
-    // =========================================
-    // VOTER
-    // =========================================
-
-    async function castVote(targetId, button) {
-
-        if (votingInProgress) return;
-
-        if (!telegramApp?.initData) {
-            showModal(
-                "Connexion requise",
-                "Ouvre POPULARITY depuis Telegram pour voter."
-            );
-            return;
-        }
-
-        votingInProgress = true;
-
-        const originalText = button.textContent;
-
-        button.disabled = true;
-        button.textContent = "Envoi...";
-
-        try {
-
-            const response = await fetch(`${API_URL}/votes`, {
-
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-                    init_data: telegramApp.initData,
-                    target_id: Number(targetId)
-                })
-
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-
-                if (response.status === 429) {
-
-                    const detail = result.detail || {};
-                    const remaining = detail.remaining_seconds || 120;
-
-                    throw new Error(
-                        `Tu dois patienter encore ${remaining} secondes avant de voter.`
-                    );
-
-                }
-
-                throw new Error(
-                    typeof result.detail === "string"
-                        ? result.detail
-                        : "Impossible d'enregistrer le vote."
-                );
-
-            }
-
-            closeModal();
-
-            showModal(
-                "Vote enregistré",
-                "Ton vote a été enregistré avec succès. Merci pour ton soutien !"
-            );
-
-            await loadRanking();
-
-        } catch (error) {
-
-            showModal("Vote impossible", error.message);
-
-        } finally {
-
-            votingInProgress = false;
-
-            button.disabled = false;
-            button.textContent = originalText;
-
-        }
-    }
-
-    // =========================================
-    // RECHERCHE DES MEMBRES
-    // =========================================
-
-    async function searchMembers(query) {
-
-        const currentRequest = ++searchRequestNumber;
-
-        if (query.length < 2) {
-
-            searchResults.innerHTML =
-                "<p>Entre au moins 2 caractères pour rechercher.</p>";
-
-            return;
-        }
-
-        searchResults.innerHTML =
-            '<p class="loading">Recherche en cours...</p>';
-
-        try {
-
-            const response = await fetch(
-                `${API_URL}/users/search?q=${encodeURIComponent(query)}`
-            );
-
-            if (!response.ok) {
-                throw new Error("Erreur de recherche.");
-            }
-
-            const result = await response.json();
-
-            if (currentRequest !== searchRequestNumber) return;
-
-            const users = result.users || [];
-
-            if (!users.length) {
-
-                searchResults.innerHTML =
-                    "<p>Aucun membre trouvé.</p>";
-
-                return;
-            }
-
-            searchResults.innerHTML = users.map(member => {
-
-                const name = member.nickname ||
-                    member.first_name ||
-                    member.username ||
-                    "Utilisateur";
-
-                const handle = member.username
-                    ? `@${member.username}`
-                    : "Sans username";
-
-                return `
-                    <article class="search-result-card">
-
-                        <div class="rank-avatar">
-                            ${escapeHTML(name.charAt(0).toUpperCase())}
-                        </div>
-
-                        <div class="search-result-info">
-
-                            <strong>${escapeHTML(name)}</strong>
-
-                            <small>${escapeHTML(handle)}</small>
-
-                            <small>
-                                ${escapeHTML(member.description || "Membre POPULARITY")}
-                            </small>
-
-                        </div>
-
-                        <div class="search-result-actions">
-
-                            <button
-                                class="secondary-button"
-                                data-profile-id="${Number(member.id)}"
-                            >
-                                Profil
-                            </button>
-
-                            <button
-                                class="primary-button"
-                                data-vote-id="${Number(member.id)}"
-                            >
-                                ★
-                            </button>
-
-                        </div>
-
-                    </article>
-                `;
-
-            }).join("");
-
-            searchResults.querySelectorAll("[data-profile-id]").forEach(button => {
-
-                button.addEventListener("click", () => {
-
-                    const member = users.find(
-                        user => Number(user.id) === Number(button.dataset.profileId)
-                    );
-
-                    if (member) showMemberProfile(member);
-
-                });
-
-            });
-
-        } catch (error) {
-
-            if (currentRequest !== searchRequestNumber) return;
-
-            console.error("Erreur recherche :", error);
-
-            searchResults.innerHTML =
-                "<p>Impossible d'effectuer la recherche. Réessaie.</p>";
-
-        }
-    }
-
-    searchInput.addEventListener("input", () => {
-
-        clearTimeout(searchTimer);
-
-        const query = searchInput.value.trim().replace(/^@/, "");
-
-        searchTimer = setTimeout(() => {
-            searchMembers(query);
-        }, 350);
-
-    });
-
-    // =========================================
-    // NAVIGATION
-    // =========================================
-
-    function showPage(page) {
-
-        document.querySelectorAll(".nav-item").forEach(button => {
-            button.classList.toggle("active", button.dataset.page === page);
-        });
-
-        homeContent.classList.toggle(
-            "hidden",
-            page === "search" || page === "profile"
-        );
-
-        searchSection.classList.toggle("hidden", page !== "search");
-
-        if (page === "home" || page === "ranking") {
-            loadRanking();
-        }
-
-        if (page === "profile") {
-            showModal(
-                "Mon profil",
-                "La gestion de ton profil sera bientôt disponible."
-            );
-        }
-
-        if (page === "search") {
-            searchInput.focus();
-        }
-    }
-
-    // =========================================
-    // ÉVÉNEMENTS
-    // =========================================
-
-    document.getElementById("voteButton").addEventListener(
-        "click",
-        openVotingList
-    );
-
-    document.getElementById("addMemberButton").addEventListener(
-    "click",
-    openAddMemberForm
-);
-
-    document.getElementById("profileButton").addEventListener(
-        "click",
-        () => showPage("profile")
-    );
-
-    document.getElementById("seeAllButton").addEventListener(
-        "click",
-        () => showPage("ranking")
-    );
-
-    document.getElementById("accountButton").addEventListener(
-        "click",
-        () => showModal("Compte", "Les paramètres du compte seront bientôt disponibles.")
-    );
-
-    document.querySelectorAll(".nav-item").forEach(button => {
-
-        button.addEventListener("click", () => {
-            showPage(button.dataset.page);
-        });
-
-    });
-
-    modalText.addEventListener("click", event => {
-
-        const button = event.target.closest("[data-vote-id]");
-
-        if (!button) return;
-
-        castVote(button.dataset.voteId, button);
-
-    });
-    modalText.addEventListener("submit", async event => {
-    if (event.target.id !== "addMemberForm") return;
-
-    event.preventDefault();
-
-    const button = event.target.querySelector("button[type='submit']");
-    button.disabled = true;
-    button.textContent = "Création...";
-
+    return data;
+  }
+
+  function memberRow(u, index) {
+    const name=nameOf(u);
+    return `<article class="rank-row" data-open-user="${Number(u.id)}"><div class="rank-number ${index===0?'gold':''}">${String(index+1).padStart(2,'0')}</div><div class="rank-avatar">${esc(name.charAt(0).toUpperCase())}</div><div class="rank-info"><div class="rank-name">${esc(name)}</div><div class="rank-handle">${esc(handleOf(u))}</div>${u.description?`<div class="rank-description">${esc(u.description)}</div>`:""}</div><div class="rank-score">${Number(u.votes||0).toLocaleString('fr-FR')}<small>VOTES</small></div></article>`;
+  }
+
+  async function loadRanking() {
     try {
-        const response = await fetch(`${API_URL}/admin/users`, {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({
-                init_data: telegramApp.initData,
-                username: document.getElementById("newMemberUsername").value.trim(),
-                nickname: document.getElementById("newMemberNickname").value.trim(),
-                description: document.getElementById("newMemberDescription").value.trim()
-            })
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-            throw new Error(result.detail || "Création impossible.");
-        }
-
-        closeModal();
-        await loadRanking();
-        showModal("Membre ajouté", "Le profil a été créé avec succès.");
-
-    } catch (error) {
-        button.disabled = false;
-        button.textContent = "Créer le profil";
-        showModal("Erreur", error.message);
+      const data=await api("/users"); members=data.users||[];
+      $("memberCount").textContent=Number(data.total||0).toLocaleString("fr-FR");
+      $("voteCount").textContent=Number(data.total_votes ?? members.reduce((n,u)=>n+Number(u.real_votes||0),0)).toLocaleString("fr-FR");
+      $("homeRanking").innerHTML=members.length?members.slice(0,5).map(memberRow).join(""):'<div class="loading">Aucun membre inscrit pour le moment.</div>';
+      $("fullRanking").innerHTML=members.length?members.map(memberRow).join(""):'<div class="loading">Aucun membre inscrit pour le moment.</div>';
+      $("rankingSummary").textContent=`${members.length} participant${members.length>1?'s':''} inscrit${members.length>1?'s':''}`;
+      renderMyProfile();
+    } catch(e) {
+      console.error(e); $("homeRanking").innerHTML='<div class="loading">Le classement est momentanément indisponible.</div>';
+      $("fullRanking").innerHTML='<div class="loading">Impossible de charger les participants. Réessaie.</div>';
     }
-});
+  }
 
-    document.getElementById("modalClose").addEventListener(
-        "click",
-        closeModal
-    );
+  function profileHTML(u, own=false) {
+    const n=nameOf(u), rank=members.findIndex(x=>Number(x.id)===Number(u.id))+1;
+    return `<div class="profile-head"><div class="rank-avatar">${esc(n.charAt(0).toUpperCase())}</div><div><div class="profile-name">${esc(n)}</div><div class="profile-handle">${esc(handleOf(u))}</div></div></div><div class="profile-stats"><div class="profile-stat"><strong>${Number(u.votes||0).toLocaleString('fr-FR')}</strong><small>VOTES</small></div><div class="profile-stat"><strong>${rank?`#${rank}`:'—'}</strong><small>CLASSEMENT</small></div></div><p class="profile-description">${esc(u.description || "Ce membre n'a pas encore ajouté de description.")}</p>${own?'':`<button class="primary-button full-width" data-vote-id="${Number(u.id)}">★ Voter pour ce membre</button>`}`;
+  }
+  function renderMyProfile() {
+    const me=window.POPULARITY_USER;
+    if (!me) { $("myProfileContent").innerHTML='<p class="subtle">Ouvre POPULARITY depuis Telegram pour accéder à ton profil.</p>'; return; }
+    const full=members.find(u=>Number(u.id)===Number(me.id)) || {...me,votes:0};
+    $("myProfileContent").innerHTML=profileHTML(full,true);
+  }
+  function openProfile(u) { $("publicProfileContent").innerHTML=profileHTML(u,false); showPage("publicProfile",false); }
+  async function openProfileByUsername(username) {
+    const clean=String(username||"").replace(/^@/,"").trim(); if(!clean)return;
+    try { const d=await api(`/users/by-username/${encodeURIComponent(clean)}`); openProfile(d.user); }
+    catch(e) { showModal("Profil introuvable",esc(e.message)); }
+  }
 
-    document.getElementById("modalOk").addEventListener(
-        "click",
-        closeModal
-    );
+  function showPage(page, updateNav=true) {
+    currentPage=page;
+    ["home","ranking","search","profile","publicProfile"].forEach(p=>$(`${p}Page`).classList.toggle("hidden",p!==page));
+    document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+    if(updateNav && page!=="publicProfile") history.replaceState(null,"",location.pathname+location.search);
+    if(page==="profile") renderMyProfile();
+    if(page==="ranking" || page==="home") loadRanking();
+    if(page==="search") setTimeout(()=>$('memberSearchInput').focus(),50);
+  }
 
-    modal.addEventListener("click", event => {
+  async function castVote(id, button) {
+    if(voting)return;
+    if(!initData()){showModal("Connexion requise","Ouvre POPULARITY depuis Telegram pour voter.");return;}
+    voting=true; const old=button?.textContent; if(button){button.disabled=true;button.textContent="Envoi…";}
+    try { await api("/votes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({init_data:initData(),target_id:Number(id)})}); closeModal(); await loadRanking(); showModal("Vote enregistré","Ton vote a bien été pris en compte."); }
+    catch(e){showModal("Vote impossible",esc(e.message));}
+    finally{voting=false;if(button){button.disabled=false;button.textContent=old;}}
+  }
 
-        if (event.target === modal) {
-            closeModal();
-        }
+  function openVoteList() {
+    if(!initData()){showModal("Connexion requise","Ouvre POPULARITY depuis Telegram pour voter.");return;}
+    if(!members.length){showModal("Aucun membre","Il n'y a aucun participant à soutenir pour le moment.");return;}
+    showModal("Choisir un membre",`<div style="max-height:55vh;overflow:auto;text-align:left">${members.map(u=>`<div class="rank-row"><div class="rank-avatar">${esc(nameOf(u).charAt(0).toUpperCase())}</div><div class="rank-info"><div class="rank-name">${esc(nameOf(u))}</div><div class="rank-handle">${esc(handleOf(u))}</div></div><button class="primary-button" data-vote-id="${Number(u.id)}">Voter</button></div>`).join("")}</div>`,false);
+  }
 
-    });
+  async function search(q) {
+    if(q.length<2){$('searchResults').innerHTML='<p class="subtle">Saisis au moins deux caractères.</p>';return;}
+    $('searchResults').innerHTML='<p class="loading">Recherche…</p>';
+    try { const d=await api(`/users/search?q=${encodeURIComponent(q)}`); const users=d.users||[];
+      $('searchResults').innerHTML=users.length?users.map(u=>`<article class="search-result-card"><div class="rank-avatar">${esc(nameOf(u).charAt(0).toUpperCase())}</div><div class="search-result-info"><strong>${esc(nameOf(u))}</strong><small>${esc(handleOf(u))}</small><small>${Number(u.votes||0)} votes</small></div><div class="search-result-actions"><button class="secondary-button" data-profile-id="${Number(u.id)}">Profil</button><button class="primary-button" data-vote-id="${Number(u.id)}">★</button></div></article>`).join(""):'<p class="subtle">Aucun membre trouvé.</p>';
+    } catch(e){$('searchResults').innerHTML=`<p class="subtle">${esc(e.message)}</p>`;}
+  }
 
-    // =========================================
-// INITIALISATION
-// =========================================
+  function openAddForm() {
+    if(!initData()){showModal("Connexion requise","Ouvre l'application depuis Telegram.");return;}
+    showModal("Ajouter un membre",`<form id="memberForm" class="member-form"><input id="addUsername" placeholder="@username Telegram" required minlength="3" maxlength="32"><input id="addNickname" placeholder="Nom à afficher" required maxlength="80"><textarea id="addDescription" placeholder="Description (facultatif)" maxlength="300"></textarea><button class="primary-button full-width" type="submit">Créer le profil</button></form>`,false);
+  }
 
-// Charger le classement au démarrage
-loadRanking();
-
-// Actualiser après l'authentification Telegram
-window.addEventListener("popularity-authenticated", () => {
-    loadRanking();
-});
-
+  document.addEventListener("click",e=>{
+    const row=e.target.closest("[data-open-user]"); if(row){const u=members.find(x=>Number(x.id)===Number(row.dataset.openUser));if(u)openProfile(u);return;}
+    const vote=e.target.closest("[data-vote-id]"); if(vote){castVote(vote.dataset.voteId,vote);return;}
+    const profile=e.target.closest("[data-profile-id]");if(profile){const u=members.find(x=>Number(x.id)===Number(profile.dataset.profileId));if(u)openProfile(u);return;}
+    const go=e.target.closest("[data-go]");if(go)showPage(go.dataset.go);
+  });
+  document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
+  $('voteButton').addEventListener("click",openVoteList); $('myProfileButton').addEventListener("click",()=>showPage("profile"));
+  $('addMemberButton').addEventListener("click",openAddForm); $('refreshRanking').addEventListener("click",loadRanking);
+  $('accountButton').addEventListener("click",()=>showPage("profile"));
+  $('memberSearchInput').addEventListener("input",()=>{clearTimeout(searchTimer);const q=$('memberSearchInput').value.trim().replace(/^@/,"");searchTimer=setTimeout(()=>search(q),300);});
+  $('modalText').addEventListener("submit",async e=>{
+    if(e.target.id!=="memberForm")return;e.preventDefault();const button=e.target.querySelector("button[type=submit]");button.disabled=true;button.textContent="Création…";
+    try{await api("/admin/users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({init_data:initData(),username:$('addUsername').value.trim(),nickname:$('addNickname').value.trim(),description:$('addDescription').value.trim()})});closeModal();await loadRanking();showModal("Membre ajouté","Le profil a été créé. Il apparaîtra dans le classement et pourra être associé lorsque la personne ouvrira l'application.");}
+    catch(err){button.disabled=false;button.textContent="Créer le profil";showModal("Ajout impossible",esc(err.message));}
+  });
+  $('modalClose').addEventListener("click",closeModal);$('modalOk').addEventListener("click",closeModal);$('modalBackdrop').addEventListener("click",e=>{if(e.target===$('modalBackdrop'))closeModal();});
+  window.addEventListener("popularity-authenticated",()=>{loadRanking();renderMyProfile();});
+  window.addEventListener("popularity-auth-error",e=>showModal("Connexion impossible",esc(e.detail||"Authentification Telegram échouée.")));
+  loadRanking();
+  const startParam=tg?.initDataUnsafe?.start_param; const hash=decodeURIComponent(location.hash.replace(/^#\/?/,""));
+  if(startParam)openProfileByUsername(startParam);else if(hash.startsWith("@"))openProfileByUsername(hash);
 })();

@@ -1,160 +1,31 @@
 <!doctype html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#101014">
-
-    <title>POPULARITY</title>
-
-    <link rel="stylesheet" href="style.css?v=2">
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101014"><title>POPULARITY</title>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
-
 <body>
-
 <div class="app-shell">
-
-    <header class="topbar">
-        <a class="brand" href="#" aria-label="Popularity accueil">
-            <span class="brand-mark">★</span>
-            <span>POPULARITY</span>
-        </a>
-
-        <button class="avatar" id="accountButton" aria-label="Mon compte">E</button>
-    </header>
-
-    <main>
-
-        <div id="homeContent">
-
-            <section class="hero">
-                <div class="eyebrow">
-                    <span class="live-dot"></span>
-                    CLASSEMENT MONDIAL
-                </div>
-
-                <h1>Votre popularité.<br><span>Votre classement.</span></h1>
-
-                <p>Découvrez les personnalités les plus soutenues par la communauté.</p>
-
-                <div class="hero-stats">
-                    <div>
-                        <strong id="memberCount">—</strong>
-                        <small>MEMBRES</small>
-                    </div>
-
-                    <div>
-                        <strong id="voteCount">—</strong>
-                        <small>VOTES</small>
-                    </div>
-
-                    <div>
-                        <strong>2 min</strong>
-                        <small>PAR VOTE</small>
-                    </div>
-                </div>
-            </section>
-
-            <section class="action-row">
-                <button class="primary-button" id="voteButton">★ &nbsp; VOTER</button>
-                <button class="secondary-button" id="profileButton">Mon profil</button>
-                <button class="secondary-button add-button" id="addMemberButton">＋ Ajouter</button>
-            </section>
-
-            <section class="section-heading">
-                <div>
-                    <span class="eyebrow">LES PLUS SOUTENUS</span>
-                    <h2>Top mondial</h2>
-                </div>
-
-                <button class="text-button" id="seeAllButton">Tout voir ↗</button>
-            </section>
-
-            <section class="ranking-card" id="rankingList">
-                <div class="loading">Chargement du classement…</div>
-            </section>
-
-            <section class="bottom-note">
-                <span class="note-icon">✦</span>
-                <p>Un vote toutes les 2 minutes. Chaque voix compte.</p>
-            </section>
-
-        </div>
-
-        <!-- PAGE RECHERCHE -->
-
-        <section class="search-section hidden" id="searchSection">
-
-            <div class="section-heading">
-                <div>
-                    <span class="eyebrow">DÉCOUVRIR</span>
-                    <h2>Rechercher un membre</h2>
-                </div>
-            </div>
-
-            <div class="search-box">
-                <span>⌕</span>
-
-                <input
-                    type="search"
-                    id="memberSearchInput"
-                    placeholder="Nom, prénom ou @username..."
-                    autocomplete="off"
-                >
-            </div>
-
-            <div id="searchResults" class="search-results">
-                <p>Recherche un membre de POPULARITY.</p>
-            </div>
-
-        </section>
-
-    </main>
-
-    <nav class="bottom-nav" aria-label="Navigation principale">
-
-        <button class="nav-item active" data-page="home">
-            <span>⌂</span>Accueil
-        </button>
-
-        <button class="nav-item" data-page="ranking">
-            <span>♛</span>Classement
-        </button>
-
-        <button class="nav-item" data-page="search">
-            <span>⌕</span>Recherche
-        </button>
-
-        <button class="nav-item" data-page="profile">
-            <span>◉</span>Profil
-        </button>
-
-    </nav>
-
-</div>
-
-<div class="modal-backdrop hidden" id="modalBackdrop">
-
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-
-        <button class="modal-close" id="modalClose" aria-label="Fermer">×</button>
-
-        <div class="modal-icon">★</div>
-
-        <p class="eyebrow">POPULARITY</p>
-
-        <h2 id="modalTitle">Bientôt disponible</h2>
-
-        <div id="modalText">Cette fonctionnalité sera bientôt disponible.</div>
-
-        <button class="primary-button full-width" id="modalOk">Compris</button>
-
+  <header class="topbar"><a class="brand" href="#"><span class="brand-mark">★</span><span>POPULARITY</span></a><button class="avatar" id="accountButton" aria-label="Mon compte">P</button></header>
+  <main>
+    <section id="homePage" class="page">
+      <section class="hero"><div class="eyebrow"><span class="live-dot"></span> COMMUNAUTÉ POPULARITY</div>
+        <h1>Votre popularité.<br><span>Votre classement.</span></h1><p>Découvrez et soutenez les membres de la communauté.</p>
+        <div class="hero-stats"><div><strong id="memberCount">—</strong><small>MEMBRES</small></div><div><strong id="voteCount">—</strong><small>VOTES</small></div><div><strong>2 min</strong><small>PAR VOTE</small></div></div>
+      </section>
+      <section class="action-row"><button class="primary-button" id="voteButton">★ VOTER</button><button class="secondary-button" id="myProfileButton">Mon profil</button><button class="secondary-button" id="addMemberButton">＋ Ajouter</button></section>
+      <section class="section-heading"><div><span class="eyebrow">LES PLUS SOUTENUS</span><h2>Top mondial</h2></div><button class="text-button" data-go="ranking">Tout voir ↗</button></section>
+      <section class="ranking-card" id="homeRanking"><div class="loading">Chargement…</div></section>
     </section>
-
+    <section id="rankingPage" class="page hidden"><section class="section-heading"><div><span class="eyebrow">TOUS LES PARTICIPANTS</span><h2>Classement mondial</h2></div><button class="text-button" id="refreshRanking">Actualiser ↻</button></section><p class="subtle" id="rankingSummary"></p><section class="ranking-card" id="fullRanking"><div class="loading">Chargement…</div></section></section>
+    <section id="searchPage" class="page hidden"><section class="section-heading"><div><span class="eyebrow">DÉCOUVRIR</span><h2>Rechercher un membre</h2></div></section><div class="search-box"><span>⌕</span><input id="memberSearchInput" type="search" placeholder="Nom, prénom ou @username…" autocomplete="off"></div><div id="searchResults" class="search-results"><p class="subtle">Saisis au moins deux caractères.</p></div></section>
+    <section id="profilePage" class="page hidden"><section class="section-heading"><div><span class="eyebrow">ESPACE PERSONNEL</span><h2>Mon profil</h2></div></section><div id="myProfileContent" class="profile-card"><div class="loading">Chargement du profil…</div></div></section>
+    <section id="publicProfilePage" class="page hidden"><button class="text-button back-button" data-go="ranking">← Retour</button><div id="publicProfileContent" class="profile-card"></div></section>
+  </main>
+  <nav class="bottom-nav" aria-label="Navigation"><button class="nav-item active" data-page="home"><span>⌂</span>Accueil</button><button class="nav-item" data-page="ranking"><span>♛</span>Classement</button><button class="nav-item" data-page="search"><span>⌕</span>Recherche</button><button class="nav-item" data-page="profile"><span>◉</span>Profil</button></nav>
 </div>
-
-<script src="telegram-auth.js?v=2"></script>
-<script src="app.js?v=2"></script>
-</body>
-</html>
+<div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true"><button class="modal-close" id="modalClose">×</button><div class="modal-icon">★</div><p class="eyebrow">POPULARITY</p><h2 id="modalTitle"></h2><div id="modalText"></div><button class="primary-button full-width" id="modalOk">Compris</button></section></div>
+<script src="telegram-auth.js?v=3"></script><script src="app.js?v=3"></script>
+</body></html>
