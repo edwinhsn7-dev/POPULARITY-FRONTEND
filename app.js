@@ -196,8 +196,30 @@
     // =========================================
     // LISTE DES MEMBRES À VOTER
     // =========================================
+function openAddMemberForm() {
+    if (!telegramApp?.initData) {
+        showModal("Connexion requise", "Ouvre POPULARITY depuis Telegram.");
+        return;
+    }
 
+    document.getElementById("modalTitle").textContent = "Ajouter un membre";
+
+    modalText.innerHTML = `
+        <form id="addMemberForm" class="add-member-form">
+            <input id="newMemberUsername" placeholder="@username" required>
+            <input id="newMemberNickname" placeholder="Nom du membre" required>
+            <textarea id="newMemberDescription" placeholder="Description (facultatif)"></textarea>
+            <button class="primary-button full-width" type="submit">
+                Créer le profil
+            </button>
+        </form>
+    `;
+
+    document.getElementById("modalOk").style.display = "none";
+    modal.classList.remove("hidden");
+}
     function openVotingList() {
+
 
         if (!telegramApp?.initData) {
             showModal(
@@ -531,9 +553,9 @@
     );
 
     document.getElementById("addMemberButton").addEventListener(
-        "click",
-        () => showPage("search")
-    );
+    "click",
+    openAddMemberForm
+);
 
     document.getElementById("profileButton").addEventListener(
         "click",
@@ -567,6 +589,43 @@
         castVote(button.dataset.voteId, button);
 
     });
+    modalText.addEventListener("submit", async event => {
+    if (event.target.id !== "addMemberForm") return;
+
+    event.preventDefault();
+
+    const button = event.target.querySelector("button[type='submit']");
+    button.disabled = true;
+    button.textContent = "Création...";
+
+    try {
+        const response = await fetch(`${API_URL}/admin/users`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                init_data: telegramApp.initData,
+                username: document.getElementById("newMemberUsername").value.trim(),
+                nickname: document.getElementById("newMemberNickname").value.trim(),
+                description: document.getElementById("newMemberDescription").value.trim()
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Création impossible.");
+        }
+
+        closeModal();
+        await loadRanking();
+        showModal("Membre ajouté", "Le profil a été créé avec succès.");
+
+    } catch (error) {
+        button.disabled = false;
+        button.textContent = "Créer le profil";
+        showModal("Erreur", error.message);
+    }
+});
 
     document.getElementById("modalClose").addEventListener(
         "click",
@@ -587,9 +646,15 @@
     });
 
     // =========================================
-    // INITIALISATION
-    // =========================================
+// INITIALISATION
+// =========================================
 
+// Charger le classement au démarrage
+loadRanking();
+
+// Actualiser après l'authentification Telegram
+window.addEventListener("popularity-authenticated", () => {
     loadRanking();
+});
 
 })();
