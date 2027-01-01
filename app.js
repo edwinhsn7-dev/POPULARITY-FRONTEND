@@ -109,7 +109,7 @@
   $('memberSearchInput').addEventListener("input",()=>{clearTimeout(searchTimer);const q=$('memberSearchInput').value.trim().replace(/^@/,"");searchTimer=setTimeout(()=>search(q),300);});
   $('modalText').addEventListener("submit",async e=>{
     if(e.target.id!=="memberForm")return;e.preventDefault();const button=e.target.querySelector("button[type=submit]");button.disabled=true;button.textContent="Création…";
-    try{await api("/admin/users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({init_data:initData(),username:$('addUsername').value.trim()})});closeModal();await loadRanking();showModal("Membre ajouté","Le profil a été créé. Il apparaîtra dans le classement et pourra être associé lorsque la personne ouvrira l'application.");}
+    try{await api("/admin/users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({init_data:initData(),username:$('addUsername').value.trim()})});closeModal();await loadRanking();showModal("Membre ajouté","Le membre a été ajouté à POPULARITY. Il pourra associer son compte en ouvrant l'application.");}
     catch(err){button.disabled=false;button.textContent="Ajouter le membre";showModal("Ajout impossible",esc(err.message));}
   });
   $('modalText').addEventListener("submit",async e=>{
@@ -118,7 +118,13 @@
     catch(err){showModal("Modification impossible",esc(err.message));}finally{button.disabled=false;}
   });
   $('modalClose').addEventListener("click",closeModal);$('modalOk').addEventListener("click",closeModal);$('modalBackdrop').addEventListener("click",e=>{if(e.target===$('modalBackdrop'))closeModal();});
-  window.addEventListener("popularity-authenticated",()=>{loadRanking();renderMyProfile();});
+  window.addEventListener("popularity-authenticated",e=>{
+    loadRanking(); renderMyProfile();
+    const detail=e.detail||{};
+    if(detail.created){showModal("Bienvenue sur POPULARITY","Votre profil vient d'être enregistré automatiquement. Vous faites maintenant partie de la communauté POPULARITY.");}
+    else if(detail.claimedExisting){showModal("Bienvenue sur POPULARITY","Votre profil a été retrouvé et associé à votre compte Telegram. Vous êtes bien enregistré.");}
+    else {showModal("Compte reconnu","Votre compte POPULARITY est bien enregistré. Votre profil est prêt.");}
+  });
   window.addEventListener("popularity-auth-error",e=>showModal("Connexion impossible",esc(e.detail||"Authentification Telegram échouée.")));
   loadRanking();
   const startParam=tg?.initDataUnsafe?.start_param; const hash=decodeURIComponent(location.hash.replace(/^#\/?/,""));
