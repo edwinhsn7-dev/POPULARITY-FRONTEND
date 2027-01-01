@@ -23,7 +23,7 @@
 
   function memberRow(u, index) {
     const name=nameOf(u);
-    return `<article class="rank-row" data-open-user="${Number(u.id)}"><div class="rank-number ${index===0?'gold':''}">${String(index+1).padStart(2,'0')}</div><div class="rank-avatar">${esc(name.charAt(0).toUpperCase())}</div><div class="rank-info"><div class="rank-name">${esc(name)}</div><div class="rank-handle">${esc(handleOf(u))}</div>${u.description?`<div class="rank-description">${esc(u.description)}</div>`:""}</div><div class="rank-score">${Number(u.votes||0).toLocaleString('fr-FR')}<small>VOTES</small></div></article>`;
+    return `<article class="rank-row" data-open-user="${Number(u.id)}"><div class="rank-number ${index===0?'gold':''}">${String(index+1).padStart(2,'0')}</div><div class="rank-avatar">${esc(name.charAt(0).toUpperCase())}</div><div class="rank-info"><div class="rank-name">${esc(name)}</div><div class="rank-handle">${u.username?`<a href="https://t.me/${encodeURIComponent(u.username)}" target="_blank" rel="noopener" data-telegram-link>@${esc(u.username)}</a>`:esc(handleOf(u))}</div>${u.description?`<div class="rank-description">${esc(u.description)}</div>`:""}</div><div class="rank-score">${Number(u.votes||0).toLocaleString('fr-FR')}<small>VOTES</small></div></article>`;
   }
 
   async function loadRanking() {
@@ -43,7 +43,7 @@
 
   function profileHTML(u, own=false) {
     const n=nameOf(u), rank=members.findIndex(x=>Number(x.id)===Number(u.id))+1;
-    return `<div class="profile-head"><div class="rank-avatar">${esc(n.charAt(0).toUpperCase())}</div><div><div class="profile-name">${esc(n)}</div><div class="profile-handle">${esc(handleOf(u))}</div></div></div><div class="profile-stats"><div class="profile-stat"><strong>${Number(u.votes||0).toLocaleString('fr-FR')}</strong><small>VOTES</small></div><div class="profile-stat"><strong>${rank?`#${rank}`:'—'}</strong><small>CLASSEMENT</small></div></div><p class="profile-description">${esc(u.description || "Ce membre n'a pas encore ajouté de description.")}</p>${own?'':`<button class="primary-button full-width" data-vote-id="${Number(u.id)}">★ Voter pour ce membre</button>`}`;
+    return `<div class="profile-head"><div class="rank-avatar">${esc(n.charAt(0).toUpperCase())}</div><div><div class="profile-name">${esc(n)}</div><div class="profile-handle">${u.username?`<a href="https://t.me/${encodeURIComponent(u.username)}" target="_blank" rel="noopener">@${esc(u.username)}</a>`:esc(handleOf(u))}</div></div></div><div class="profile-stats"><div class="profile-stat"><strong>${Number(u.votes||0).toLocaleString('fr-FR')}</strong><small>VOTES</small></div><div class="profile-stat"><strong>${rank?`#${rank}`:'—'}</strong><small>CLASSEMENT</small></div></div><p class="profile-description">${esc(u.description || "Ce membre n'a pas encore ajouté de description.")}</p>${own?`<form id="profileEditForm" class="member-form"><input id="editNickname" maxlength="80" value="${esc(u.nickname||nameOf(u))}" placeholder="Pseudo"><textarea id="editDescription" maxlength="300" placeholder="Description">${esc(u.description||"")}</textarea><input id="editPhoto" type="url" maxlength="1000" value="${esc(u.photo_url||"")}" placeholder="Lien de la photo (URL)"><button class="primary-button full-width" type="submit">Enregistrer mon profil</button></form>`:`<button class="primary-button full-width" data-vote-id="${Number(u.id)}">★ Voter pour ce membre</button>`}`;
   }
   function renderMyProfile() {
     const me=window.POPULARITY_USER;
@@ -80,7 +80,7 @@
   function openVoteList() {
     if(!initData()){showModal("Connexion requise","Ouvre POPULARITY depuis Telegram pour voter.");return;}
     if(!members.length){showModal("Aucun membre","Il n'y a aucun participant à soutenir pour le moment.");return;}
-    showModal("Choisir un membre",`<div style="max-height:55vh;overflow:auto;text-align:left">${members.map(u=>`<div class="rank-row"><div class="rank-avatar">${esc(nameOf(u).charAt(0).toUpperCase())}</div><div class="rank-info"><div class="rank-name">${esc(nameOf(u))}</div><div class="rank-handle">${esc(handleOf(u))}</div></div><button class="primary-button" data-vote-id="${Number(u.id)}">Voter</button></div>`).join("")}</div>`,false);
+    showModal("Choisir un membre",`<div style="max-height:55vh;overflow:auto;text-align:left">${members.map(u=>`<div class="rank-row"><div class="rank-avatar">${esc(nameOf(u).charAt(0).toUpperCase())}</div><div class="rank-info"><div class="rank-name">${esc(nameOf(u))}</div><div class="rank-handle">${u.username?`<a href="https://t.me/${encodeURIComponent(u.username)}" target="_blank" rel="noopener" data-telegram-link>@${esc(u.username)}</a>`:esc(handleOf(u))}</div></div><button class="primary-button" data-vote-id="${Number(u.id)}">Voter</button></div>`).join("")}</div>`,false);
   }
 
   async function search(q) {
@@ -93,7 +93,7 @@
 
   function openAddForm() {
     if(!initData()){showModal("Connexion requise","Ouvre l'application depuis Telegram.");return;}
-    showModal("Ajouter un membre",`<form id="memberForm" class="member-form"><input id="addUsername" placeholder="@username Telegram" required minlength="3" maxlength="32"><input id="addNickname" placeholder="Nom à afficher" required maxlength="80"><textarea id="addDescription" placeholder="Description (facultatif)" maxlength="300"></textarea><button class="primary-button full-width" type="submit">Créer le profil</button></form>`,false);
+    showModal("Ajouter un membre",`<form id="memberForm" class="member-form"><input id="addUsername" placeholder="@username Telegram" required minlength="3" maxlength="32"><button class="primary-button full-width" type="submit">Ajouter le membre</button></form>`,false);
   }
 
   document.addEventListener("click",e=>{
@@ -109,8 +109,13 @@
   $('memberSearchInput').addEventListener("input",()=>{clearTimeout(searchTimer);const q=$('memberSearchInput').value.trim().replace(/^@/,"");searchTimer=setTimeout(()=>search(q),300);});
   $('modalText').addEventListener("submit",async e=>{
     if(e.target.id!=="memberForm")return;e.preventDefault();const button=e.target.querySelector("button[type=submit]");button.disabled=true;button.textContent="Création…";
-    try{await api("/admin/users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({init_data:initData(),username:$('addUsername').value.trim(),nickname:$('addNickname').value.trim(),description:$('addDescription').value.trim()})});closeModal();await loadRanking();showModal("Membre ajouté","Le profil a été créé. Il apparaîtra dans le classement et pourra être associé lorsque la personne ouvrira l'application.");}
-    catch(err){button.disabled=false;button.textContent="Créer le profil";showModal("Ajout impossible",esc(err.message));}
+    try{await api("/admin/users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({init_data:initData(),username:$('addUsername').value.trim()})});closeModal();await loadRanking();showModal("Membre ajouté","Le profil a été créé. Il apparaîtra dans le classement et pourra être associé lorsque la personne ouvrira l'application.");}
+    catch(err){button.disabled=false;button.textContent="Ajouter le membre";showModal("Ajout impossible",esc(err.message));}
+  });
+  $('modalText').addEventListener("submit",async e=>{
+    if(e.target.id!=="profileEditForm")return;e.preventDefault();const button=e.target.querySelector("button[type=submit]");button.disabled=true;
+    try{const d=await api("/profile",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({init_data:initData(),nickname:$('editNickname').value.trim(),description:$('editDescription').value.trim(),photo_url:$('editPhoto').value.trim()})});window.POPULARITY_USER={...window.POPULARITY_USER,...d.user};await loadRanking();showModal("Profil mis à jour","Tes informations ont été enregistrées.");}
+    catch(err){showModal("Modification impossible",esc(err.message));}finally{button.disabled=false;}
   });
   $('modalClose').addEventListener("click",closeModal);$('modalOk').addEventListener("click",closeModal);$('modalBackdrop').addEventListener("click",e=>{if(e.target===$('modalBackdrop'))closeModal();});
   window.addEventListener("popularity-authenticated",()=>{loadRanking();renderMyProfile();});
